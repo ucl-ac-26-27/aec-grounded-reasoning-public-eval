@@ -1,0 +1,179 @@
+/* The run dashboard. Colours are roles (CSS variables) so the charts, drawn by Vega-Lite from the same values in
+   dashboard.js, follow the page in light and dark. Fonts are the system sans; no display face. */
+:root {
+  color-scheme: light dark;
+  --page: #f9f9f9; --surface: #ffffff; --text: #191919; --muted: #666666; --grid: #e7e7e7; --base: #c2c2c2; --ring: rgba(11, 11, 11, .10);
+  --focus: #257de0; --good: #0aac23; --critical: #dc3c3d; --neutral: #b8b8b8;
+  --sans: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0b0b; --surface: #191919; --text: #efefef; --muted: #9c9c9c; --grid: #303030; --base: #474747; --ring: rgba(255, 255, 255, .10);
+    --focus: #338ced; --neutral: #5a5a5a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.5 var(--sans); }
+/* The first screen is the whole dashboard: a thin band of controls and numbers, then the six charts filling the rest of the
+   window (3 x 2). The tables and definitions sit below it. */
+#screen { height: 100vh; min-height: 560px; display: flex; flex-direction: column; padding: 8px 14px 10px; gap: 8px; }
+#top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+#top h1 { font-size: 16px; margin: 0; font-weight: 650; }
+.status { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); display: inline-block; }
+.status.stale .dot { background: var(--critical); }
+button, select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--base); padding: 4px 10px; border-radius: 4px; }
+button { cursor: pointer; }
+button:hover, select:hover { border-color: var(--muted); }
+button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#refresh { padding: 2px 10px; }
+.pageexport { margin-left: auto; }
+#filters { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+#filters label { color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
+#filters select { max-width: 230px; padding: 2px 6px; font-size: 12px; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; }
+.seg button + button { border-left: 0; }
+.seg button.on { background: var(--text); color: var(--surface); border-color: var(--text); }
+.muted { color: var(--muted); font-size: 12px; }
+.empty[hidden] { display: none; }
+.empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+.tile { background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 6px 10px; min-width: 0; }
+.tile .label { color: var(--muted); font-size: 11px; line-height: 1.2; min-height: 2.4em; display: flex; align-items: flex-end; }
+.tile .value { font-size: 20px; font-weight: 600; line-height: 1.2; }
+.tile .sub { color: var(--muted); font-size: 10.5px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.charts { flex: 1; min-height: 0; position: relative; display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr)); grid-auto-flow: row; gap: 8px; }  /* column by column: each column is one theme, two charts */
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; margin: 0; padding: 8px 10px 4px; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.card figcaption { font-size: 12.5px; font-weight: 600; flex: none; }
+.card .tag { color: var(--muted); font-weight: 500; font-size: 11px; margin-right: 4px; }
+/* a chart that fits its card never scrolls; only one with so many bars that it needs a height of its own (class "scroll") does */
+.chart { flex: 1; min-height: 0; width: 100%; overflow: hidden; }
+.chart.scroll { overflow-y: auto; }
+.chart .vega-embed { display: block; width: 100%; }
+.chart.fill .vega-embed { height: 100%; }
+#below { padding: 6px 14px 60px; max-width: none; margin: 0; }  /* the same side margins as the charts above, so the edges line up */
+#below h2 { font-size: 15px; margin: 8px 0 2px; font-weight: 650; }
+@media (max-width: 1000px) {
+  #screen { height: auto; }
+  .tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: 320px; grid-auto-flow: row; }
+}
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; margin-top: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; font-variant-numeric: tabular-nums; }
+th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
+th:first-child, td:first-child { text-align: left; white-space: normal; max-width: 380px; }
+tr:last-child td { border-bottom: 0; }
+details { margin-top: 18px; }
+summary { cursor: pointer; font-weight: 600; }
+.defs ul { color: var(--muted); font-size: 13px; padding-left: 20px; margin-right: 0; max-width: none; }  /* as wide as the tables above it */
+code { font: 12px ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--grid); padding: 0 4px; }
+.good { color: var(--good); } .bad { color: var(--critical); }
+@media (forced-colors: active) { .dot { background: CanvasText; } }
+#filters label.chk { color: var(--text); font-size: 13px; }
+.legend { display: flex; flex-wrap: wrap; gap: 1px 12px; font-size: 11px; padding: 2px 0 4px; flex: none; }
+.legend span { display: inline-flex; align-items: center; white-space: nowrap; }
+.legend i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 2px; }
+#below th { white-space: normal; max-width: 150px; vertical-align: bottom; line-height: 1.25; }
+#below th:first-child { max-width: 380px; }
+/* the tool-call pie: the pie above, its legend (with counts) below */
+.piewrap { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.piewrap .pie { flex: 1; min-height: 0; }
+.pies { flex: 1; min-height: 0; display: flex; gap: 6px; }
+.piebox { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pietitle { flex: none; font-size: 11px; text-align: center; color: var(--muted); }
+.pielegend { flex: none; display: flex; flex-wrap: wrap; gap: 1px 10px; font-size: 10.5px; padding: 2px 0 4px; }
+.pielegend span { display: inline-flex; align-items: center; white-space: nowrap; }
+.pielegend i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; }
+/* below the first screen: the table and the text on the left, the squares (navigation, reasoning, answer) on the right */
+.belowgrid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; align-items: start; }  /* the table takes three parts, the squares two */
+.belowright { position: sticky; top: 12px; }
+.belowright .card { margin-bottom: 8px; }
+.belowright .chart { overflow: visible; }
+@media (max-width: 1100px) { .belowgrid { grid-template-columns: minmax(0, 1fr); } .belowright { position: static; } }
+.crosstitle { font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+#crossRuns { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+#crossRuns li { padding: 4px 0; border-bottom: 1px solid var(--grid); }
+#crossRuns .proj { color: var(--muted); font-size: 11px; display: block; }
+.unitlegend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; padding: 2px 0 6px; }
+.unitlegend span { display: inline-flex; align-items: center; }
+.unitlegend i { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 3px; margin-right: 6px; font-style: normal; font-weight: 700; font-size: 11px; }
+.unitlegend b { margin-left: 5px; }
+.unitchip { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 3px; font-weight: 700; font-size: 12px; margin-right: 4px; }
+.unitchart { margin-top: 8px; }
+/* tables that fit their column: no sideways scroll */
+#tGroups, #tRuns { table-layout: auto; width: 100%; }
+#below th { white-space: normal; max-width: none; vertical-align: bottom; line-height: 1.25; }
+#tGroups thead th { text-align: right; min-width: 70px; }
+#tGroups thead th:first-child { min-width: 0; }
+#tGroups tbody th { text-align: left; font-weight: 500; color: var(--muted); max-width: 300px; padding-right: 12px; position: static; background: transparent; }
+#tRuns th, #tRuns td { white-space: normal; }
+#tRuns th:first-child, #tRuns td:first-child { max-width: 260px; }
+#tRuns td, #tRuns th { padding: 5px 6px; }
+.tablewrap { overflow-x: auto; }
+
+/* the tabs: each shows only its own charts, and the grid is laid out for how many there are */
+.tabs { display: flex; gap: 4px; flex: none; border-bottom: 1px solid var(--grid); }
+.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding: 5px 12px; font-size: 13px; color: var(--muted); }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--focus); font-weight: 600; }
+.charts .card { display: none; }
+.charts[data-tab="correctness"] { --cols: 3; --rows: 2; grid-auto-flow: column; }  /* a column per topic: human evaluation, graph traversals, answer boxes */
+.charts[data-tab="hook"] { --cols: 2; --rows: 2; grid-auto-flow: column; }
+.charts[data-tab="cost"] { --cols: 3; --rows: 1; }
+.charts[data-tab="correctness"] .card[data-tab="correctness"], .charts[data-tab="cost"] .card[data-tab="cost"],
+.charts[data-tab="hook"] .card[data-tab="hook"] { display: flex; }
+.charts .card[data-span="2"] { grid-row: span 2; }
+.card .note { font-size: 11px; line-height: 1.35; color: var(--muted); margin: 2px 0 4px; flex: none; }
+@media (max-width: 1000px) { .charts[data-tab] { --cols: 1; --rows: 3; } }
+
+/* the squares (navigation, reasoning and answer) and the table of every run belong to the "Inspect a run" tab only; the other tabs have the summary table */
+#below:not([data-tab="inspect"]) .belowgrid { display: none; }
+#below[data-tab="inspect"] #summary { display: none; }
+.charts[data-tab="inspect"] { display: none; }
+.belowgrid { align-items: stretch; }  /* the table is as tall as the squares and the run box under them, whether or not a square is selected */
+.belowleft { display: flex; flex-direction: column; min-height: 420px; }
+.belowgrid .runs { flex: 1 1 0; min-height: 0; overflow: auto; }
+.belowright { position: static; }
+
+/* the "Inspect a run" tab has no charts, so the first screen is only as tall as its controls and the table starts right under the tabs */
+#screen:has(.charts[data-tab="inspect"]) { height: auto; min-height: 0; padding-bottom: 0; }
+/* on that tab: navigation, reasoning and answer first, with the squares on the left and the run's box on the right, then the table of every run under them (the page scrolls, the table does not) */
+#below[data-tab="inspect"] .belowgrid { grid-template-columns: minmax(0, 1fr); }
+.crosspair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.crosspair .card { margin: 0; }
+#below[data-tab="inspect"] .belowleft { min-height: 0; }
+#below[data-tab="inspect"] .belowgrid .runs { flex: none; max-height: none; overflow: visible; }
+@media (max-width: 800px) { .crosspair { grid-template-columns: minmax(0, 1fr); } }
+
+/* "What the numbers mean" lists only the notes for the tab that is open */
+#below[data-tab="correctness"] .defs li:not([data-tabs~="correctness"]) { display: none; }
+#below[data-tab="hook"] .defs li:not([data-tabs~="hook"]) { display: none; }
+#below[data-tab="cost"] .defs li:not([data-tabs~="cost"]) { display: none; }
+#below[data-tab="inspect"] .defs li:not([data-tabs~="inspect"]) { display: none; }
+.legend2 { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 11px; color: var(--muted); margin: 2px 0 4px; }
+.legend2 i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+
+/* Export controls (export.js): a menu per chart, and one for the runs and the tables in the header */
+.export { position: relative; display: inline-block; }
+.card .export { float: right; margin-left: 8px; }
+.card:not(:has(figcaption)) { position: relative; }
+.card:not(:has(figcaption)) > .export { position: absolute; top: 4px; right: 6px; z-index: 3; }
+.exportbtn { padding: 1px 8px; font-size: 11px; font-weight: 500; }
+.card .exportbtn { opacity: .75; }
+.card:hover .exportbtn, .exportbtn:focus-visible { opacity: 1; }
+.exportmenu { position: absolute; right: 0; top: calc(100% + 2px); z-index: 20; display: flex; flex-direction: column; min-width: 150px; background: var(--surface); border: 1px solid var(--base); border-radius: 6px; padding: 3px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.exportmenu[hidden] { display: none; }
+.exportmenu button { border: 0; text-align: left; padding: 4px 8px; font-size: 12px; white-space: nowrap; background: transparent; }
+.exportmenu button:hover { background: var(--ring); }
+
+/* the three heatmaps of the correctness tab, above its table view */
+.agreebox { display: none; margin: 14px 0 6px; }
+#below[data-tab="correctness"] .agreebox { display: block; }
+.agreebox h2 { margin-top: 0; }
+.agreeone { margin: 14px 0 18px; }
+.agreeone h3 { font-size: 13.5px; margin: 0 0 2px; font-weight: 650; }
+.agreeone p { margin: 0 0 4px; }
+.agreebox .chart { overflow: visible; }
+.seg.mini { margin-left: 10px; vertical-align: 1px; }
+.seg.mini button { padding: 1px 7px; font-size: 11px; font-weight: 500; }

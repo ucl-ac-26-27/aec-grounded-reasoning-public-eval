@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Run dashboard (snapshot)</title>
+<link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<div id="screen">
+  <header id="top">
+    <h1>Run dashboard <small>snapshot</small></h1>
+    <span id="status" class="status" role="status" aria-live="polite"><i class="dot"></i><span id="statusText">loading the snapshot…</span></span>
+    <section id="filters" aria-label="Filters">
+      <label>Project <select id="fProject"></select></label>
+      <label>Model <select id="fModel"></select></label>
+      <label>Question <select id="fQuestion"></select></label>
+      <label>Group by
+        <select id="fGroup">
+          <option value="project">Project</option>
+          <option value="model">Model</option>
+          <option value="question">Question</option>
+          <option value="project_model">Project · model</option>
+          <option value="none">Nothing (all runs together only)</option>
+        </select>
+      </label>
+      <label class="chk"><input type="checkbox" id="fAll" checked> Also show all runs together</label>
+      <span class="seg" role="group" aria-label="Show counts or shares">
+        <button type="button" data-mode="count" class="on">Counts</button>
+        <button type="button" data-mode="percent">Shares</button>
+      </span>
+      <span id="filterNote" class="muted"></span>
+    </section>
+    <button id="refresh" type="button" hidden title="Read the files again now">Refresh</button>
+  </header>
+
+  <section id="tiles" class="tiles" aria-label="Headline numbers"></section>
+
+  <nav id="tabs" class="tabs" role="tablist" aria-label="Sections of the dashboard">
+    <button type="button" role="tab" data-tab="correctness" aria-selected="true">Correctness</button>
+    <button type="button" role="tab" data-tab="hook" aria-selected="false">Hook refusals and tool calls</button>
+    <button type="button" role="tab" data-tab="cost" aria-selected="false">Resource use</button>
+  </nav>
+
+  <main id="charts" class="charts" data-tab="correctness" aria-label="Charts">
+    <div id="empty" class="empty" hidden>No runs match these filters.</div>
+    <figure class="card" data-tab="correctness"><figcaption><span class="tag">Human evaluation</span> Is the answer correct?</figcaption><div id="cAnswer" class="chart"></div></figure>
+    <figure class="card" data-tab="correctness"><figcaption><span class="tag">Human evaluation</span> Does the reasoning make sense?</figcaption><div id="cReasoning" class="chart"></div></figure>
+    <figure class="card" data-tab="correctness"><figcaption><span class="tag">Graph traversals</span> How each move was judged</figcaption><div id="cTraversal" class="chart"></div></figure>
+    <figure class="card" data-tab="correctness"><figcaption><span class="tag">Graph traversals</span> Share of moves allowed</figcaption><div id="cRight" class="chart"></div></figure>
+    <figure class="card" data-tab="hook"><figcaption><span class="tag">Hook</span> Tool calls refused, by rule</figcaption><div id="cHook" class="chart"></div></figure>
+    <figure class="card" data-tab="hook"><figcaption><span class="tag">Hook</span> Refused per 100 tool calls made</figcaption><div id="cHookRate" class="chart"></div></figure>
+    <figure class="card" data-tab="cost"><figcaption><span class="tag">Cost</span> Cost per run, by pages in the drawing set</figcaption><div id="cCost" class="chart"></div></figure>
+    <figure class="card" data-tab="cost"><figcaption><span class="tag">Time</span> Agent time per run</figcaption><div id="cTime" class="chart"></div></figure>
+    <figure class="card" data-tab="hook" data-span="2"><figcaption><span class="tag">Tool calls</span> What the tool calls were for</figcaption><div id="cCalls" class="chart"></div></figure>
+    <figure class="card" data-tab="cost"><figcaption><span class="tag">Tokens</span> Tokens read per run</figcaption><div id="cTokens" class="chart"></div></figure>
+    <figure class="card" data-tab="correctness"><figcaption><span class="tag">Answer boxes</span> <span id="boxAreaTitle">Answer box size per question</span></figcaption>
+      <p class="note" id="boxAreaNote">One dot per question: how much of the page each model's answer box covers.</p>
+      <div id="cBoxArea" class="chart"></div></figure>
+    <figure class="card" data-tab="correctness"><figcaption><span class="tag">Answer boxes</span> <span id="iouTitle">Overlap of the two models' boxes (IoU), per question</span></figcaption>
+      <p class="note">One dot per question where both models boxed an answer. IoU is the overlap of the two models' boxes divided by their combined area, taken on each page either boxed and averaged over those pages. A question where the models boxed different pages, or where only one boxed a page, scores 0 and sits at 0.</p>
+      <div id="cIou" class="chart"></div></figure>
+  </main>
+</div>
+
+<div id="below" data-tab="correctness">
+  <div class="belowgrid">
+    <aside class="belowright" aria-label="Navigation, reasoning and answer">
+      <h2>Navigation, reasoning and answer</h2>
+      <p class="muted">Each square is one run graded on both questions. Hover a square for its question; click it for the run's details. <span id="crossNote"></span></p>
+      <div class="crosspair">
+        <figure class="card"><div id="cMatrix" class="chart"></div></figure>
+        <div class="card crosslist"><div id="crossTitle" class="crosstitle">Click a square to see its run.</div><ul id="crossRuns"></ul></div>
+      </div>
+    </aside>
+    <div class="belowleft">
+      <h2>Every run (<span id="runCount">0</span>)</h2>
+      <div class="tablewrap runs"><table id="tRuns"></table></div>
+    </div>
+  </div>
+
+  <section id="agreeBox" class="agreebox" aria-label="Do the records agree">
+    <h2>Do the records agree?</h2>
+    <p class="muted">Three heatmaps with the question across and the model up, so each cell is one run (in a block for each project when the charts are grouped by project and more than one project is shown). The colour of a cell says whether two judgements about the run agree: green both fine, yellow only the first named, orange only the second, red neither, grey not judged. Hover a cell for the run.</p>
+    <div class="agreeone" id="agreeAnswer"><h3>Reasoning and answer</h3><p class="muted">Is the answer right, and does the reasoning hold? The aim is to know not only that the answer is correct but that the reasoning makes sense.</p><div class="legend2" id="lgAgreeAnswer"></div><div id="cAgreeAnswer" class="chart"></div></div>
+    <div class="agreeone" id="agreeTraversal"><h3>Reasoning and graph traversal
+      <span class="seg mini" role="group" aria-label="Which moves count as allowed"><button type="button" data-nav="run_strict" class="on">Graph alone</button><button type="button" data-nav="run_lenient">Or an adjacent page</button></span></h3>
+      <p class="muted">Does the reasoning agree with the navigational markers? Each move between pages is checked against the sheet graph; the reasoning is a person's verdict.</p><div class="legend2" id="lgAgreeTraversal"></div><div id="cAgreeTraversal" class="chart"></div></div>
+    <div class="agreeone" id="agreeDiary"><h3>Diary and tool calls</h3><p class="muted">Does the agent do what it says? The agent keeps a diary as it works; the log of its tool calls is the only record of what happened. The diary is never changed, only compared with the log.</p><div class="legend2" id="lgAgreeDiary"></div><div id="cAgreeDiary" class="chart"></div></div>
+  </section>
+
+  <div id="summary">
+  <h2 id="tableTitle">Table view</h2>
+  <div class="tablewrap"><table id="tGroups"></table></div>
+  </div>
+
+  <details class="defs" open>
+    <summary>What the numbers mean</summary>
+    <ul>
+      <li data-tabs="correctness"><b>The three heatmaps</b> (above the table view) have the question across, in a block for each project, and the model up, so a cell is one run. A cell is <b>green</b> when two judgements about the run both hold, <b>yellow</b> when only the first one named in the legend does, <b>orange</b> when only the second does, <b>red</b> when neither does and <b>grey</b> when the run has not been judged on one of them. They are listed in <code>AGREE_HEATMAPS</code> in <code>dashboard.js</code>.</li>
+      <li data-tabs="correctness"><b>Reasoning and answer</b>: the two yes / no questions a person answers on the audit page. Yellow is a right answer with reasoning that does not make sense, the case scoring the answer alone would miss; orange is sound reasoning that reached a wrong answer.</li>
+      <li data-tabs="correctness"><b>Reasoning and graph traversal</b>: whether every move between pages was allowed by the sheet graph (the graph alone, or also an adjacent page; switch with the buttons), against the person's verdict on the reasoning. Yellow is a route the graph allows with reasoning that does not make sense; orange is reasoning that makes sense but a move the graph does not allow.</li>
+      <li data-tabs="correctness"><b>Diary and tool calls</b>: does the agent do what it says? Postprocessing checks each diary record against the log (<code>for_visualiser/run_data.json</code>, notes). Yellow: every record and box matches the log but the diary's step numbers had to be corrected (the agent counts its own tool calls unreliably). Orange: step numbers right but a record has no matching call or a looked-at box differs from the window the command rendered. Red: both.</li>
+      <li data-tabs="correctness inspect"><b>A move</b> is going from one page the agent opened to the next. <b>Moves made</b> counts them. Each is judged against the project's sheet graph, in the direction the graph draws it. A route need not match the answer key or use every edge: any walk of allowed moves is fine.</li>
+      <li data-tabs="correctness inspect"><b>Allowed by the graph</b> (called <i>strict</i> in the code): the graph has a directed edge from the sheet the agent was on to the sheet it moved to (<b>Graph edge</b>), or the move goes to or from the index (cover) sheet, which lists every sheet (<b>Index sheet</b>).</li>
+      <li data-tabs="correctness inspect"><b>…or to an adjacent page</b> (<i>lenient</i>): the moves above, plus moves the graph does not allow but that go to an adjacent page, the page just before or after the current one in the PDF (<b>Adjacent page</b>). Moves <b>found by a text search</b> and moves with <b>no explanation</b> are in neither count.</li>
+      <li data-tabs="hook inspect"><b>Tool calls refused by the hook.</b> Before each tool call the agent makes, the <code>PreToolUse</code> hook can refuse it (the call then does nothing and the agent has to try again). <b>Refused per 100 tool calls made</b> is refused calls divided by all tool calls the agent made, times 100. The rules: <i>no reason given before the call</i> (the call had no sentence before it), <i>previous call not recorded</i> (the diary record for the last call was missing), <i>read more than one page</i> (a call that reads or searches several pages).</li>
+      <li data-tabs="cost inspect"><b>Cost</b> is what the Claude CLI reported for each run (the agent's own calls only, not the forensic reconstruction). The cost chart is a scatterplot: one point per run, placed by the number of pages in its drawing set (a log scale, with the points spread sideways a little so runs of the same project do not sit on top of each other); the dashed line is the average cost per run of the runs shown, and each diamond is a project's average. <b>Tokens read</b> is everything the model read in a run, split into the part read from the cache (cheap) and the rest; <b>tokens written</b> is what it produced, shown in the label because it is a hundred times smaller and would not show on the same axis. Both charts show the <b>average per run</b>, with the total in the label.</li>
+      <li data-tabs="cost inspect"><b>Time</b> is how long the agent ran (not counting setting up the container), averaged per run; grouped by question it is each question's own run, grouped by project it is the average per run. <b>What the tool calls were for</b> sorts every tool call into one category by fixed rules (<code>tool_call_categories.py</code>): writing the diary (and the one lookup of the diary tool each run starts with), rendering or looking at a whole page, zooming into part of a page, reading a page's text, checking the page count and size, or being refused by the hook. A look at an image counts with the render that made the image, found from the run's log. It follows the filters but not the grouping.</li>
+      <li data-tabs="hook">In the table, <b>average tool calls per run</b> is all the tool calls made divided by the number of runs. <b>Refused per 100 tool calls made</b> is a rate, not an average of the runs' rates: the calls refused divided by all the calls made, times 100. The other rows are counts or shares of the tool calls made.</li>
+      <li data-tabs="cost">In the table, the rows named <b>average</b> (cost, agent time, tool calls and tokens per run) are each the group's total divided by its number of runs. <b>Total cost</b> is a sum and the share of tokens read from the cache is a share of all the tokens read.</li>
+      <li data-tabs="correctness inspect"><b>Human evaluation.</b> The two yes/no questions a person answers on the audit page: is the answer correct, and does the reasoning make sense. Runs not evaluated yet are shown as such, not counted as correct or wrong. Reasoning that is not thorough enough is marked as not making sense, even when the answer is right: the agent has to do its due diligence. For example Opus on "Is the dining on the same floor as the kitchen?" did not check the second floor, which also has dining, so its reasoning is judged as not making sense.</li>
+      <li data-tabs="correctness inspect"><b>Answer box size.</b> The regions the agent saved with its answer are boxes in fractions of the page, so a box's area is <code>width x height</code>, shown as a percentage of the page. A run gets one number: the boxes on one page are <b>averaged</b> (not added up), and when the answer has boxes on more than one page those page averages are averaged again. A run whose answer has no box is left out. The chart has one dot per question, the first model's number across and the second's up; where a model has more than one run of a question its runs are averaged. A square-root scale keeps boxes of 0.1% and of 20% of a page readable.</li>
+      <li data-tabs="correctness"><b>Overlap of the two models' boxes (IoU).</b> For a question that both models answered, each model's boxes on a page are merged into one region and the intersection over union of the two regions is taken (1 is the same region, 0 no overlap). A page that only one model boxed scores 0, so two answers on different pages score 0. The question's value is the average over every page either model boxed, and over pairs of runs when a model has more than one run of the question. Each question is one dot; the zeros are drawn at 0 and counted at the end of the row, and the row also gives the median. Grouped by model, the chart groups by project instead, because the value belongs to a pair of models.</li>
+      <li data-tabs="correctness inspect">Moves come from <code>route/route_evaluation.json</code> and <code>route/route_taken.json</code> of each run, human evaluations from <code>grade.json</code> and answer boxes from the answer in <code>route/route_taken.json</code>.</li>
+      <li data-tabs="hook inspect">Tool calls and refusals come from <code>agent_log/parsed_steps.jsonl</code> of each run.</li>
+      <li data-tabs="cost inspect">Cost, time and tokens come from the run's Harbor result and its stream of tool calls, as the Claude CLI reported them.</li>
+    </ul>
+  </details>
+</div>
+
+<script src="vendor/vega.min.js"></script>
+<script src="vendor/vega-lite.min.js"></script>
+<script src="vendor/vega-embed.min.js"></script>
+<script src="export.js"></script>
+<script src="export_svg.js"></script>
+<script>window.DASHBOARD_SNAPSHOT = "runs.json";</script>
+<script src="dashboard.js"></script>
+</body>
+</html>
