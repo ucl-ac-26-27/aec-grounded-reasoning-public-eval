@@ -186,7 +186,7 @@ function grouped(el, gs, allCats, valueOf, {xTitle, minStep = 17}) {
     layer: [
       {mark: {type: "bar", cornerRadiusEnd: 3, stroke: css("--surface"), strokeWidth: 1},
        encoding: {y, yOffset, x, color, tooltip: [{field: "group", title: "Group"}, {field: "label", title: "Outcome"}, {field: "count", title: "Count"}, {field: "total", title: "Group total"}, {field: "share", title: "Share", format: ".0%"}]}},
-      {mark: {type: "text", align: "left", dx: 4, fontSize: minStep < 14 ? 9 : 10.5, color: css("--muted")}, encoding: {y, yOffset, x, text: {field: "text"}}},
+      {mark: {type: "text", align: "left", dx: 4, fontSize: minStep < 14 ? 9 : 10.5, color: css("--muted"), opacity: (el.clientHeight - 60) / (gs.length * cats.length) >= 9 || minStep >= 14 ? 1 : 0}, encoding: {y, yOffset, x, text: {field: "text"}}},
     ],
   }, {actions: false, renderer: "svg"});
 }
@@ -852,8 +852,8 @@ function render() {
     correctness: () => {
       grouped($("cAnswer"), gs, ANSWER_GRADES, (g, k) => g.answer[k], {xTitle: "Runs"});
       grouped($("cReasoning"), gs, REASONING_GRADES, (g, k) => g.reasoning[k], {xTitle: "Runs"});
-      byMode($("cTraversal"), gs, TRAVERSAL, (g, k) => g[`moves_${k}`], {xTitle: "Moves made", unit: "Moves", minStep: 9});
-      byMode($("cRight"), gs, RELEVANCE, relevanceOf, {xTitle: "Pages opened", unit: "Pages", minStep: 9});
+      byMode($("cTraversal"), gs, TRAVERSAL, (g, k) => g[`moves_${k}`], {xTitle: "Moves made", unit: "Moves", minStep: 3});
+      byMode($("cRight"), gs, RELEVANCE, relevanceOf, {xTitle: "Pages opened", unit: "Pages", minStep: 3});
       boxArea($("cBoxArea"), gs, rows);
       boxIou($("cIou"));
       agreeTab(rows);

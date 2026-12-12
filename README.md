@@ -1,7 +1,7 @@
 # AEC grounded reasoning: evaluation snapshot
 
 A static copy of the results dashboard for the [AEC grounded reasoning](https://github.com/ucl-ac-26-27/aec-grounded-reasoning-docs)
-project, as it stood on **2026-12-12 18:16** (source commit `1399784+uncommitted`).
+project, as it stood on **2026-12-12 18:25** (source commit `4add090+uncommitted`).
 
 **Snapshot:** https://ucl-ac-26-27.github.io/aec-grounded-reasoning-public-eval/
 
