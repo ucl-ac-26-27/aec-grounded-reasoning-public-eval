@@ -79,7 +79,7 @@ const GROUPERS = {
 const SUMS = ["moves", "moves_edge", "moves_index", "moves_adjacent", "moves_search", "moves_invalid", "moves_strict", "moves_lenient", "tool_calls", "hook_rejections", "hook_narration", "hook_record_first", "hook_single_page", "hook_other", "cost_usd", "input_tokens", "cache_tokens", "output_tokens", "agent_seconds"];
 
 function blank(name) {
-  const g = {group: name, time_runs: 0, cats: {}, runs: 0, run_strict: 0, run_lenient: 0, runs_with_graph: 0, runs_pages: 0, runs_relevant_only: 0, answer: {correct: 0, wrong: 0, ungraded: 0}, reasoning: {correct: 0, wrong: 0, ungraded: 0}, pages_match: 0, pages_checked: 0};
+  const g = {group: name, time_runs: 0, cats: {}, runs: 0, run_strict: 0, run_lenient: 0, runs_with_graph: 0, runs_pages: 0, runs_relevant_only: 0, pages_on: 0, pages_off: 0, answer: {correct: 0, wrong: 0, ungraded: 0}, reasoning: {correct: 0, wrong: 0, ungraded: 0}, pages_match: 0, pages_checked: 0};
   SUMS.forEach((k) => { g[k] = 0; });
   return g;
 }
@@ -89,6 +89,7 @@ function add(g, r) {
   for (const [k, n] of Object.entries(r.tool_categories || {})) g.cats[k] = (g.cats[k] || 0) + n;
   SUMS.forEach((k) => { g[k] += r[k] || 0; });
   if (r.has_graph_eval) { g.runs_with_graph += 1; g.run_strict += r.run_strict ? 1 : 0; g.run_lenient += r.run_lenient ? 1 : 0; }
+  if (r.run_relevant_only != null) { g.pages_on += r.pages_opened.length - r.pages_off_route.length; g.pages_off += r.pages_off_route.length; }
   if (r.run_relevant_only != null) { g.runs_pages += 1; g.runs_relevant_only += r.run_relevant_only ? 1 : 0; }
   g.answer[r.answer_status] += 1;
   g.reasoning[r.reasoning_status] += 1;
@@ -226,11 +227,14 @@ function stackedShares(el, gs, allCats, valueOf, {xTitle, unit}) {
   }, {actions: false, renderer: "svg"});
 }
 
-/* Whether a run stayed on the pages the person marked relevant when writing the question. A run counts as staying when every page it
-   opened on purpose is one of them; a run that opened any other page "also opened pages not marked relevant" (the graph may still
-   have allowed every move). Runs whose question has no marked pages, or that have no route, are left out. */
-const RELEVANCE = [["on_route", "Only the pages marked relevant"], ["off_route", "Also pages not marked relevant"]];
-const relevanceOf = (g, k) => (k === "on_route" ? g.runs_relevant_only : g.runs_pages - g.runs_relevant_only);
+/* The pages the runs opened on purpose (each page once per run), split by whether the person marked the page relevant when writing the
+   question. Counted over the runs whose question has marked pages. The same counts or shares switch as the other charts. */
+const RELEVANCE = [["on_route", "Pages marked relevant"], ["off_route", "Pages not marked relevant"]];
+const relevanceOf = (g, k) => (k === "on_route" ? g.pages_on : g.pages_off);
+function byMode(el, gs, cats, valueOf, o) {
+  if (mode === "percent") stackedShares(el, gs, cats, valueOf, o);
+  else grouped(el, gs, cats, valueOf, o);
+}
 
 function hookRate(el, gs) {
   const p = pal();
@@ -847,8 +851,8 @@ function render() {
     correctness: () => {
       grouped($("cAnswer"), gs, ANSWER_GRADES, (g, k) => g.answer[k], {xTitle: "Runs"});
       grouped($("cReasoning"), gs, REASONING_GRADES, (g, k) => g.reasoning[k], {xTitle: "Runs"});
-      stackedShares($("cTraversal"), gs, TRAVERSAL, (g, k) => g[`moves_${k}`], {xTitle: "Moves made", unit: "Moves"});
-      stackedShares($("cRight"), gs, RELEVANCE, relevanceOf, {xTitle: "Runs", unit: "Runs"});
+      byMode($("cTraversal"), gs, TRAVERSAL, (g, k) => g[`moves_${k}`], {xTitle: "Moves made", unit: "Moves"});
+      byMode($("cRight"), gs, RELEVANCE, relevanceOf, {xTitle: "Pages opened", unit: "Pages"});
       boxArea($("cBoxArea"), gs, rows);
       boxIou($("cIou"));
       agreeTab(rows);
