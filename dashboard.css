@@ -1,13 +1,14 @@
 /* The run dashboard. Colours are roles (CSS variables) so the charts, drawn by Vega-Lite from the same values in
-   dashboard.js, follow the page in light and dark. Fonts are the system sans; no display face. */
+   dashboard.js, follow the page. The page is light; a link ending in #scheme=dark draws it dark (used for the dark SVG pictures). Fonts are the system sans; no display face. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --page: #f9f9f9; --surface: #ffffff; --text: #191919; --muted: #666666; --grid: #e7e7e7; --base: #c2c2c2; --ring: rgba(11, 11, 11, .10);
   --focus: #257de0; --good: #0aac23; --critical: #dc3c3d; --neutral: #b8b8b8;
   --sans: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+@media all {
+  :root[data-scheme="dark"] {
+    color-scheme: dark;
     --page: #0b0b0b; --surface: #191919; --text: #efefef; --muted: #9c9c9c; --grid: #303030; --base: #474747; --ring: rgba(255, 255, 255, .10);
     --focus: #338ced; --neutral: #5a5a5a;
   }

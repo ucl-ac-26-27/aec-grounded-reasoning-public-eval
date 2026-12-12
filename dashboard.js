@@ -34,7 +34,8 @@ const tint = (hex, amount = 0.5) => { const c = [1, 3, 5].map((i) => parseInt(he
 const shortModelName = (m) => String(m).replace(/^claude-/, "");
 // a group's colour: its model's when grouped by model, the chart's own otherwise ("All runs" keeps the plain colour)
 const groupColor = (g, plain) => (byModel() && g.group !== "All runs" ? modelColor(modelOfGroup(g.group)) : plain);
-const dark = () => window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+if (new URLSearchParams(location.hash.slice(1)).get("scheme") === "dark") document.documentElement.dataset.scheme = "dark";  // light unless the link says dark
+const dark = () => document.documentElement.dataset.scheme === "dark";
 const pal = () => (dark() ? PALETTE.dark : PALETTE.light);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -903,6 +904,7 @@ syncTabs();
 { /* a link can open a tab and a grouping: dashboard.html#tab=cost&group=model (used for the README screenshots) */
   const hp = new URLSearchParams(location.hash.slice(1));
   if (["correctness", "hook", "cost", "inspect"].includes(hp.get("tab")) && hp.get("tab") !== "inspect") { activeTab = hp.get("tab"); syncTabs(); }
+  if (hp.get("mode") === "percent") { mode = "percent"; document.querySelectorAll(".seg:not(.mini) button").forEach((o) => o.classList.toggle("on", o.dataset.mode === "percent")); }
   if (hp.get("group") && [...$("fGroup").options].some((o) => o.value === hp.get("group"))) $("fGroup").value = hp.get("group");
 }
 
@@ -918,7 +920,6 @@ document.querySelectorAll(".seg:not(.mini) button").forEach((b) => b.addEventLis
   render();
 }));
 $("refresh").addEventListener("click", () => load(true));
-if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
 window.addEventListener("resize", () => { clearTimeout(window._rz); window._rz = setTimeout(render, 150); });
 
 load(true);
