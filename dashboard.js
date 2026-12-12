@@ -157,7 +157,7 @@ function drawLegend(el, items) {
 /* One cluster of bars per group (a project, a model, ... or "All runs"), one bar per category inside it, the same colour for
    a category in every cluster. In "Shares" mode each bar is the category's share of that group's total, so a cluster's
    bars add up to 100% and groups of different sizes can be compared. */
-function grouped(el, gs, allCats, valueOf, {xTitle}) {
+function grouped(el, gs, allCats, valueOf, {xTitle, minStep = 17}) {
   const p = pal();
   // a category that no group has any of is left out of the bars and the legend, so every bar that is drawn has room
   const present = allCats.filter(([key]) => gs.some((g) => valueOf(g, key) > 0));
@@ -181,11 +181,11 @@ function grouped(el, gs, allCats, valueOf, {xTitle}) {
   drawLegend(el, cats.map(([k, label]) => [p[k], label]));
   vegaEmbed(el, {
     $schema: "https://vega.github.io/schema/vega-lite/v6.json",
-    width: "container", height: sizing(el, gs.length * cats.length, 17), data: {values}, config: config(),
+    width: "container", height: sizing(el, gs.length * cats.length, minStep), data: {values}, config: config(),
     layer: [
       {mark: {type: "bar", cornerRadiusEnd: 3, stroke: css("--surface"), strokeWidth: 1},
        encoding: {y, yOffset, x, color, tooltip: [{field: "group", title: "Group"}, {field: "label", title: "Outcome"}, {field: "count", title: "Count"}, {field: "total", title: "Group total"}, {field: "share", title: "Share", format: ".0%"}]}},
-      {mark: {type: "text", align: "left", dx: 4, fontSize: 10.5, color: css("--muted")}, encoding: {y, yOffset, x, text: {field: "text"}}},
+      {mark: {type: "text", align: "left", dx: 4, fontSize: minStep < 14 ? 9 : 10.5, color: css("--muted")}, encoding: {y, yOffset, x, text: {field: "text"}}},
     ],
   }, {actions: false, renderer: "svg"});
 }
@@ -851,8 +851,8 @@ function render() {
     correctness: () => {
       grouped($("cAnswer"), gs, ANSWER_GRADES, (g, k) => g.answer[k], {xTitle: "Runs"});
       grouped($("cReasoning"), gs, REASONING_GRADES, (g, k) => g.reasoning[k], {xTitle: "Runs"});
-      byMode($("cTraversal"), gs, TRAVERSAL, (g, k) => g[`moves_${k}`], {xTitle: "Moves made", unit: "Moves"});
-      byMode($("cRight"), gs, RELEVANCE, relevanceOf, {xTitle: "Pages opened", unit: "Pages"});
+      byMode($("cTraversal"), gs, TRAVERSAL, (g, k) => g[`moves_${k}`], {xTitle: "Moves made", unit: "Moves", minStep: 9});
+      byMode($("cRight"), gs, RELEVANCE, relevanceOf, {xTitle: "Pages opened", unit: "Pages", minStep: 9});
       boxArea($("cBoxArea"), gs, rows);
       boxIou($("cIou"));
       agreeTab(rows);
