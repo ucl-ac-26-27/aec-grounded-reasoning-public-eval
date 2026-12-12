@@ -19,10 +19,10 @@ let mode = "count"; // "count" | "percent"
 const PALETTE = {
   light: {edge: "#1b64be", index: "#84b9f3", adjacent: "#f47230", search: "#6a4ce2", invalid: "#dc3c3d",
           narration: "#257de0", record_first: "#f47230", single_page: "#00b894", other: "#9c9c9c",
-          correct: "#0aac23", wrong: "#dc3c3d", ungraded: "#b8b8b8", strict: "#1b64be", lenient: "#f47230", diary: "#257de0", diary_nothing: "#f47230", whole_page: "#00b894", zoom: "#f2a600", page_text: "#ee7fac", doc_info: "#008a17", refused: "#dc3c3d", view_other: "#6a4ce2", file_check: "#8d6e63", single: "#257de0", cached: "#84b9f3", fresh: "#1b64be"},
+          correct: "#0aac23", wrong: "#dc3c3d", ungraded: "#b8b8b8", strict: "#1b64be", lenient: "#f47230", diary: "#257de0", diary_nothing: "#f47230", whole_page: "#00b894", zoom: "#f2a600", page_text: "#ee7fac", doc_info: "#008a17", refused: "#dc3c3d", view_other: "#6a4ce2", file_check: "#8d6e63", single: "#257de0", cached: "#84b9f3", fresh: "#1b64be", on_route: "#00b894", off_route: "#f2a600"},
   dark: {edge: "#338ced", index: "#1757ac", adjacent: "#e76624", search: "#9887ef", invalid: "#dc3c3d",
          narration: "#338ced", record_first: "#e76624", single_page: "#00a888", other: "#7a7a7a",
-         correct: "#0aac23", wrong: "#dc3c3d", ungraded: "#5a5a5a", strict: "#338ced", lenient: "#e76624", diary: "#338ced", diary_nothing: "#e76624", whole_page: "#00a888", zoom: "#d28e05", page_text: "#e24d8b", doc_info: "#0aac23", refused: "#dc3c3d", view_other: "#9887ef", file_check: "#bcaaa4", single: "#338ced", cached: "#1757ac", fresh: "#338ced"},
+         correct: "#0aac23", wrong: "#dc3c3d", ungraded: "#5a5a5a", strict: "#338ced", lenient: "#e76624", diary: "#338ced", diary_nothing: "#e76624", whole_page: "#00a888", zoom: "#d28e05", page_text: "#e24d8b", doc_info: "#0aac23", refused: "#dc3c3d", view_other: "#9887ef", file_check: "#bcaaa4", single: "#338ced", cached: "#1757ac", fresh: "#338ced", on_route: "#00a888", off_route: "#d28e05"},
 };
 /* When the charts are grouped by model (or project and model) each model gets its own colour in the cost, time and token charts and the pies. */
 const MODEL_COLORS = {light: ["#257de0", "#f47230", "#00b894", "#8a5cf6", "#f2a600"], dark: ["#338ced", "#e76624", "#00a888", "#9887ef", "#d28e05"]};
@@ -79,7 +79,7 @@ const GROUPERS = {
 const SUMS = ["moves", "moves_edge", "moves_index", "moves_adjacent", "moves_search", "moves_invalid", "moves_strict", "moves_lenient", "tool_calls", "hook_rejections", "hook_narration", "hook_record_first", "hook_single_page", "hook_other", "cost_usd", "input_tokens", "cache_tokens", "output_tokens", "agent_seconds"];
 
 function blank(name) {
-  const g = {group: name, time_runs: 0, cats: {}, runs: 0, run_strict: 0, run_lenient: 0, runs_with_graph: 0, answer: {correct: 0, wrong: 0, ungraded: 0}, reasoning: {correct: 0, wrong: 0, ungraded: 0}, pages_match: 0, pages_checked: 0};
+  const g = {group: name, time_runs: 0, cats: {}, runs: 0, run_strict: 0, run_lenient: 0, runs_with_graph: 0, runs_pages: 0, runs_relevant_only: 0, answer: {correct: 0, wrong: 0, ungraded: 0}, reasoning: {correct: 0, wrong: 0, ungraded: 0}, pages_match: 0, pages_checked: 0};
   SUMS.forEach((k) => { g[k] = 0; });
   return g;
 }
@@ -89,6 +89,7 @@ function add(g, r) {
   for (const [k, n] of Object.entries(r.tool_categories || {})) g.cats[k] = (g.cats[k] || 0) + n;
   SUMS.forEach((k) => { g[k] += r[k] || 0; });
   if (r.has_graph_eval) { g.runs_with_graph += 1; g.run_strict += r.run_strict ? 1 : 0; g.run_lenient += r.run_lenient ? 1 : 0; }
+  if (r.run_relevant_only != null) { g.runs_pages += 1; g.runs_relevant_only += r.run_relevant_only ? 1 : 0; }
   g.answer[r.answer_status] += 1;
   g.reasoning[r.reasoning_status] += 1;
   if (r.pages_match != null) { g.pages_checked += 1; g.pages_match += r.pages_match ? 1 : 0; }
@@ -111,6 +112,7 @@ function tiles(t) {
     ["Moves allowed by the graph", `${t.moves_strict} of ${t.moves}`, `${pct(t.moves_strict, t.moves)} of moves made: a graph edge, or to or from the index sheet`],
     ["…or to an adjacent page", `${t.moves_lenient} of ${t.moves}`, `${pct(t.moves_lenient, t.moves)} of moves made: the above, plus moving to an adjacent page (the page just before or after)`],
     ["Runs where every move was allowed", `${t.run_strict} of ${t.runs_with_graph}`, `by the graph alone · ${t.run_lenient} of ${t.runs_with_graph} counting an adjacent page`],
+    ["Runs that stayed on the relevant pages", `${t.runs_relevant_only} of ${t.runs_pages}`, `every page opened was one marked relevant when the question was written · the others also opened a page not marked`],
     ["Cost of the runs", money(t.cost_usd), `${t.runs ? money(t.cost_usd / t.runs) : "$0"} per run on average · as reported by the Claude CLI`],
     ["Tool calls refused by the hook", `${t.hook_rejections} of ${t.tool_calls}`, `${t.tool_calls ? (100 * t.hook_rejections / t.tool_calls).toFixed(1) : "0"} refused per 100 tool calls made`],
     ["Answers graded correct", `${t.answer.correct} of ${t.runs}`, `${t.answer.wrong} graded wrong · ${t.answer.ungraded} not graded yet`],
@@ -187,41 +189,48 @@ function grouped(el, gs, allCats, valueOf, {xTitle}) {
   }, {actions: false, renderer: "svg"});
 }
 
-/* One bar per group: the moves that are right on the graph alone (strict) and, stacked on the end, the adjacent-page moves that
-   make it lenient, so the whole bar is the lenient share and its first part the strict one. */
-function rightShare(el, gs) {
+/* One bar per group, split into the categories' shares of that group's total (the bar always adds up to 100%), the same colour for a
+   category in every chart. Each part says its share and the tooltip gives the count. Used for how each move was judged (a share of the
+   moves made) and for whether a run stayed on the pages marked relevant (a share of the runs). */
+function stackedShares(el, gs, allCats, valueOf, {xTitle, unit}) {
   const p = pal();
-  const parts = [["strict", "Allowed by the graph"], ["adjacent", "+ adjacent page"]];
+  const present = allCats.filter(([key]) => gs.some((g) => valueOf(g, key) > 0));  // a category nobody has is left out of the bars and legend
+  const cats = present.length ? present : allCats;
+  const ink = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 150 ? "#1a1a1a" : "#ffffff"; };
   const values = [];
-  const ends = [];
   gs.forEach((g) => {
-    const of = g.moves;
-    const strict = of ? g.moves_strict / of : null, adj = of ? g.moves_adjacent / of : null;
-    values.push({group: g.group, part: "strict", rank: 0, share: strict, n: g.moves_strict, of});
-    values.push({group: g.group, part: "adjacent", rank: 1, share: adj, n: g.moves_adjacent, of});
-    ends.push({group: g.group, end: of ? g.moves_lenient / of : 0, text: of ? `${Math.round(100 * strict)}→${Math.round(100 * (strict + adj))}%` : "no moves"});
+    const sum = cats.reduce((n, [key]) => n + valueOf(g, key), 0);
+    let start = 0;
+    cats.forEach(([key, label], rank) => {
+      const count = valueOf(g, key);
+      const share = sum ? count / sum : 0;
+      values.push({group: g.group, category: key, label, rank, count, total: sum, share, start, end: start + share, mid: start + share / 2,
+                   text: share >= 0.06 ? `${Math.round(100 * share)}%` : "", ink: ink(p[key])});
+      start += share;
+    });
   });
-  drawLegend(el, parts.map(([k, label]) => [p[k === "adjacent" ? "lenient" : "strict"], label]));
-  const y = {field: "group", type: "nominal", sort: gs.map((g) => g.group), axis: {title: null, labelLimit: axisLimit(el)}};
-  // the axis stops at 100% but the scale goes past it, so the label at the end of a full bar is not cut off
-  const scale = {domain: [0, 1.55]};
-  const axis = {title: "Share of moves made", format: "%", values: [0, 0.2, 0.4, 0.6, 0.8, 1]};
+  drawLegend(el, cats.map(([k, label]) => [p[k], label]));
+  const y = {field: "group", type: "nominal", sort: gs.map((g) => g.group), axis: {title: null, labelLimit: axisLimit(el)}, scale: {paddingInner: 0.3}};
+  const scale = {domain: [0, 1]};
+  const axis = {title: `${xTitle}: share of the group's total`, format: "%", values: [0, 0.25, 0.5, 0.75, 1]};
+  const color = {field: "category", type: "nominal", scale: {domain: cats.map(([k]) => k), range: cats.map(([k]) => p[k])}, legend: null};
   vegaEmbed(el, {
     $schema: "https://vega.github.io/schema/vega-lite/v6.json",
-    width: "container", height: sizing(el, gs.length, 22), config: config(),
+    width: "container", height: sizing(el, gs.length, 26), data: {values}, config: config(),
     layer: [
-      {data: {values},
-       mark: {type: "bar", stroke: css("--surface"), strokeWidth: 2, cornerRadius: 2, height: {band: 0.7}},
-       encoding: {y, x: {field: "share", type: "quantitative", stack: "zero", scale, axis},
-         color: {field: "part", type: "nominal", scale: {domain: ["strict", "adjacent"], range: [p.strict, p.lenient]}, legend: null},
-         order: {field: "rank", type: "quantitative"},
-         tooltip: [{field: "group", title: "Group"}, {field: "part", title: "Counted as"}, {field: "n", title: "Moves"}, {field: "of", title: "Moves made"}, {field: "share", title: "Share", format: ".0%"}]}},
-      {data: {values: ends},
-       mark: {type: "text", align: "left", dx: 5, fontSize: 10.5, color: css("--muted")},
-       encoding: {y, x: {field: "end", type: "quantitative", scale, axis}, text: {field: "text"}}},
+      {mark: {type: "bar", stroke: css("--surface"), strokeWidth: 2, cornerRadius: 2, height: {band: 0.75}},
+       encoding: {y, x: {field: "start", type: "quantitative", scale, axis}, x2: {field: "end"}, color,
+         tooltip: [{field: "group", title: "Group"}, {field: "label", title: "Outcome"}, {field: "count", title: unit}, {field: "total", title: `${unit}, all outcomes`}, {field: "share", title: "Share", format: ".0%"}]}},
+      {mark: {type: "text", fontSize: 10.5, fontWeight: 600}, encoding: {y, x: {field: "mid", type: "quantitative", scale, axis}, text: {field: "text"}, color: {field: "ink", type: "nominal", scale: null}}},
     ],
   }, {actions: false, renderer: "svg"});
 }
+
+/* Whether a run stayed on the pages the person marked relevant when writing the question. A run counts as staying when every page it
+   opened on purpose is one of them; a run that opened any other page "also opened pages not marked relevant" (the graph may still
+   have allowed every move). Runs whose question has no marked pages, or that have no route, are left out. */
+const RELEVANCE = [["on_route", "Only the pages marked relevant"], ["off_route", "Also pages not marked relevant"]];
+const relevanceOf = (g, k) => (k === "on_route" ? g.runs_relevant_only : g.runs_pages - g.runs_relevant_only);
 
 function hookRate(el, gs) {
   const p = pal();
@@ -838,8 +847,8 @@ function render() {
     correctness: () => {
       grouped($("cAnswer"), gs, ANSWER_GRADES, (g, k) => g.answer[k], {xTitle: "Runs"});
       grouped($("cReasoning"), gs, REASONING_GRADES, (g, k) => g.reasoning[k], {xTitle: "Runs"});
-      grouped($("cTraversal"), gs, TRAVERSAL, (g, k) => g[`moves_${k}`], {xTitle: "Moves made"});
-      rightShare($("cRight"), gs);
+      stackedShares($("cTraversal"), gs, TRAVERSAL, (g, k) => g[`moves_${k}`], {xTitle: "Moves made", unit: "Moves"});
+      stackedShares($("cRight"), gs, RELEVANCE, relevanceOf, {xTitle: "Runs", unit: "Runs"});
       boxArea($("cBoxArea"), gs, rows);
       boxIou($("cIou"));
       agreeTab(rows);
