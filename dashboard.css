@@ -203,7 +203,10 @@ code { font: 12px ui-monospace, "Cascadia Code", Consolas, monospace; background
   .tiles { order: 2; }
   .charts { order: 3; }
   .tabs button { flex: 1 1 auto; padding: 10px 8px; font-size: 13px; }
-  .charts[data-tab] { grid-auto-rows: 320px; }
+  /* one chart per screen: each card is about a screen tall and the page snaps from one chart to the next */
+  html { scroll-snap-type: y proximity; }
+  .charts[data-tab] { grid-auto-rows: max(420px, 78vh); grid-auto-rows: max(420px, 78svh); gap: 12px; }
+  .charts .card { scroll-snap-align: start; scroll-margin-top: 8px; }
   .card .exportbtn { padding: 4px 10px; }
   #below { padding: 6px 10px 40px; }
   .belowleft { min-height: 0; }
