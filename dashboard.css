@@ -178,3 +178,35 @@ code { font: 12px ui-monospace, "Cascadia Code", Consolas, monospace; background
 .agreebox .chart { overflow: visible; }
 .seg.mini { margin-left: 10px; vertical-align: 1px; }
 .seg.mini button { padding: 1px 7px; font-size: 11px; font-weight: 500; }
+
+/* Mobile layout. Everything below sits inside a max-width query, so a window wider than 1000px is drawn exactly as before.
+   Up to 1000px: the tab rules above ask for column-by-column flow, which with one column puts every chart side by side in one row; lay them out as a single column of cards instead. */
+@media (max-width: 1000px) {
+  .charts[data-tab] { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: 340px; grid-auto-flow: row; }
+  .charts .card[data-span="2"] { grid-row: span 2; }
+}
+/* Phones */
+@media (max-width: 600px) {
+  body { overflow-x: hidden; }
+  #screen { padding: 8px 10px 10px; min-height: 0; }
+  #top h1 { font-size: 15px; }
+  #filters { width: 100%; flex-direction: column; align-items: stretch; gap: 8px; }
+  #filters label { width: 100%; justify-content: space-between; font-size: 13px; }
+  #filters label.chk { justify-content: flex-start; }
+  #filters select { flex: 1; min-width: 0; max-width: none; font-size: 16px; padding: 6px; }  /* 16px stops iOS zooming in on a tap */
+  .seg { align-self: flex-start; }
+  .seg button { padding: 8px 14px; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .tile .label { min-height: 0; }
+  .tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { white-space: nowrap; padding: 10px 12px; }
+  .charts[data-tab] { grid-auto-rows: 320px; }
+  .card .exportbtn { padding: 4px 10px; }
+  #below { padding: 6px 10px 40px; }
+  .belowleft { min-height: 0; }
+  .agreebox .chart, .belowright .chart { overflow-x: auto; }
+  .seg.mini { display: flex; margin: 6px 0 0; }
+  .seg.mini button { padding: 6px 10px; }
+  .defs ul { padding-left: 16px; }
+}
