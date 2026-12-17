@@ -203,10 +203,10 @@ code { font: 12px ui-monospace, "Cascadia Code", Consolas, monospace; background
   .tiles { order: 2; }
   .charts { order: 3; }
   .tabs button { flex: 1 1 auto; padding: 10px 8px; font-size: 13px; }
-  /* one chart per screen: each card is about a screen tall and the page snaps from one chart to the next */
-  html { scroll-snap-type: y proximity; }
-  .charts[data-tab] { grid-auto-rows: max(420px, 78vh); grid-auto-rows: max(420px, 78svh); gap: 12px; }
-  .charts .card { scroll-snap-align: start; scroll-margin-top: 8px; }
+  /* one chart at a time, as wide as the phone: swipe sideways to go to the next chart (none is removed) */
+  .charts[data-tab] { display: flex; flex: none; gap: 12px; height: max(440px, 72vh); height: max(440px, 72svh); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .charts .card { flex: 0 0 100%; min-width: 0; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+  .charts .card[data-span="2"] { grid-row: auto; }
   .card .exportbtn { padding: 4px 10px; }
   #below { padding: 6px 10px 40px; }
   .belowleft { min-height: 0; }
