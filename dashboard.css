@@ -214,4 +214,8 @@ code { font: 12px ui-monospace, "Cascadia Code", Consolas, monospace; background
   .seg.mini { display: flex; margin: 6px 0 0; }
   .seg.mini button { padding: 6px 10px; }
   .defs ul { padding-left: 16px; }
+  /* less wording on a phone: the long explanations stay on the desktop page; the charts, legends and numbers stay */
+  .card .note, .tile .sub, #below p.muted, .agreeone p, #crossNote, .defs, #filterNote { display: none; }
+  .tile .label { font-size: 12px; }
+  .card figcaption { font-size: 14px; }
 }
